@@ -6,7 +6,9 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "nodemon src/server.js",
-    "seed": "node src/config/seedSeats.js"
+    "seed": "node src/config/seedSeats.js",
+    "test": "jest --runInBand",
+    "loadtest": "node scripts/loadtest.js"
   },
   "dependencies": {
     "bcrypt": "^6.0.0",
@@ -20,6 +22,16 @@
     "redis": "^4.6.10"
   },
   "devDependencies": {
-    "nodemon": "^3.0.1"
+    "autocannon": "^7.15.0",
+    "jest": "^29.7.0",
+    "nodemon": "^3.0.1",
+    "supertest": "^7.3.1"
+  },
+  "jest": {
+    "testEnvironment": "node",
+    "setupFiles": [
+      "<rootDir>/tests/helpers/env.js"
+    ],
+    "testTimeout": 30000
   }
 }

@@ -1,5 +1,9 @@
+-- SecureSeat schema. Safe to run on an empty database; it drops and
+-- recreates every object, so do not run it against production data.
 DROP VIEW IF EXISTS Match_Seat_Map CASCADE;
+DROP TABLE IF EXISTS Bank CASCADE;
 DROP TABLE IF EXISTS Tickets CASCADE;
+DROP TABLE IF EXISTS Payments CASCADE;
 DROP TABLE IF EXISTS Match_Stands_Config CASCADE;
 DROP TABLE IF EXISTS Matches CASCADE;
 DROP TABLE IF EXISTS Match_Pricing CASCADE;
@@ -108,6 +112,15 @@ CREATE UNIQUE INDEX unique_active_ticket_per_seat
 ON Tickets(match_id, seat_id) 
 WHERE status IN ('Locked', 'Booked', 'verified');
 
+-- One payment can pay for exactly one active ticket
+CREATE UNIQUE INDEX unique_active_ticket_per_payment
+ON Tickets(payment_id)
+WHERE payment_id IS NOT NULL AND status IN ('Locked', 'Booked', 'verified');
+
+-- Speeds up the occupancy count used by dynamic pricing
+CREATE INDEX idx_tickets_match_status ON Tickets(match_id, status);
+CREATE INDEX idx_seats_stand ON Seats(stand_id);
+
 -- Live calculation engine joining physical seats with active tickets
 CREATE VIEW Match_Seat_Map AS
 SELECT 
@@ -146,15 +159,9 @@ ALTER TABLE Seats DISABLE ROW LEVEL SECURITY;
 ALTER TABLE Matches DISABLE ROW LEVEL SECURITY;
 ALTER TABLE Match_Stands_Config DISABLE ROW LEVEL SECURITY;
 ALTER TABLE Tickets DISABLE ROW LEVEL SECURITY;
-ALTER TABLE Tickets 
-ADD COLUMN IF NOT EXISTS payment_id INT REFERENCES Payments(id) ON DELETE SET NULL,
-ADD COLUMN IF NOT EXISTS ticket_price DECIMAL(10, 2);
 
-
-
--- Run these queries sequentially to create the Bank schema 
-
--- 1. Create the Bank Table 
+-- Payment receipts from the test gateway. Only the card's last four digits
+-- are stored; full card numbers and CVVs are never persisted.
 CREATE TABLE IF NOT EXISTS Bank (
     id SERIAL PRIMARY KEY,
     user_id INT NOT NULL REFERENCES Users(id) ON DELETE CASCADE,
@@ -167,11 +174,10 @@ CREATE TABLE IF NOT EXISTS Bank (
     ifsc_code VARCHAR(11),
     
     card_id VARCHAR(255) UNIQUE,
-    card_number VARCHAR(20) NOT NULL, 
+    card_number VARCHAR(4) NOT NULL, -- last four digits only
     card_type VARCHAR(50), 
     expiry_month INT,
     expiry_year INT,
-    cvv VARCHAR(10), 
     
     transaction_reference VARCHAR(255) UNIQUE,
     transaction_amount DECIMAL(10, 2) NOT NULL,
@@ -209,15 +215,3 @@ CREATE TRIGGER update_bank_updated_at
 BEFORE UPDATE ON Bank
 FOR EACH ROW
 EXECUTE FUNCTION update_bank_timestamp();
-
--- 4. Verify and Insert Default User (User ID: 8)
--- Ensure this runs successfully. It correctly binds to the User ID 8 you are using.
-INSERT INTO Bank (
-    user_id, payment_id, card_holder_name, bank_name, card_number,
-    card_type, expiry_month, expiry_year, transaction_amount,
-    transaction_reference, transaction_date
-) VALUES (
-    8, 17, 'John Doe', 'HDFC Bank', '1111',
-    'Visa', 12, 2025, 5102.00,
-    'txn_1776625000000', NOW()
-);

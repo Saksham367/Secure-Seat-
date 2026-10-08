@@ -2,7 +2,7 @@ import axios from 'axios';
 
 // Connects to your Node.js Backend
 export const backendAPI = axios.create({
-    baseURL: 'http://localhost:5000/api', 
+    baseURL: import.meta.env.VITE_API_URL || 'http://localhost:5000/api',
     withCredentials: true
 });
 
@@ -13,5 +13,5 @@ backendAPI.interceptors.request.use((config) => {
 
 // Connects directly to your Python AI Service
 export const aiAPI = axios.create({
-    baseURL: 'http://localhost:8000',
+    baseURL: import.meta.env.VITE_AI_URL || 'http://localhost:8000',
 });

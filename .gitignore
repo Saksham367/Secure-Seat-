@@ -30,3 +30,10 @@ yarn-error.log*
 # OS files
 .DS_Store
 Thumbs.db
+
+# Python bytecode anywhere
+__pycache__/
+*.pyc
+
+# Local debug logs (may contain request data)
+*_error_log.txt
